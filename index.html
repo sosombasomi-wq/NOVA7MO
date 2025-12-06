@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+     <link rel="icon" type="image/png" href="Nova Android.png">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NOVA 7 Android</title>
+    <link rel="manifest" href="manifest.json">
+
+    <!-- Three.js Library for 3D Space -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <!-- Fonts & Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;900&family=Orbitron:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* --- 1. CORE SETTINGS --- */
+        :root {
+            --bg-color: #050505;
+            --primary-cyan: #00f0ff;
+            --primary-purple: #7000ff;
+            --primary-pink: #ff0055;
+            --glass-bg: rgba(20, 20, 20, 0.6);
+            --glass-border: rgba(255, 255, 255, 0.1);
+        }
+
+        * {
+            margin: 0; padding: 0; box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Default cursor for PC */
+        @media (min-width: 769px) {
+            * { cursor: none !important; }
+        }
+
+        body {
+            background-color: var(--bg-color);
+            height: 100vh;
+            height: 100dvh; /* Better mobile height support */
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            user-select: none;
+            position: fixed;
+            width: 100%;
+        }
+
+        /* --- 2. BACKGROUNDS --- */
+        #cosmos-canvas {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0;
+            transition: opacity 1s ease;
+        }
+        
+        #universe-3d {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1;
+            opacity: 0; visibility: hidden; transition: opacity 1s ease;
+        }
+
+        /* --- 3. PRO CURSOR SYSTEM (PC ONLY) --- */
+        .cursor-dot {
+            position: fixed; top: 0; left: 0; width: 8px; height: 8px; background: white;
+            border-radius: 50%; z-index: 10000; pointer-events: none;
+            transform: translate(-50%, -50%); box-shadow: 0 0 15px white;
+        }
+
+        .cursor-ring {
+            position: fixed; top: 0; left: 0; width: 40px; height: 40px;
+            border: 1.5px solid rgba(255, 255, 255, 0.5); border-radius: 50%;
+            z-index: 9999; pointer-events: none;
+            transform: translate(-50%, -50%);
+            transition: width 0.2s, height 0.2s, background-color 0.2s, border-color 0.2s;
+        }
+
+        body.hovering .cursor-ring {
+            width: 70px; height: 70px; border-color: var(--primary-cyan);
+            background: rgba(0, 240, 255, 0.05); box-shadow: 0 0 30px rgba(0, 240, 255, 0.2);
+        }
+        body.clicking .cursor-ring {
+            width: 25px; height: 25px; background: rgba(255, 255, 255, 0.9); border-color: transparent;
+        }
+
+        .click-particle {
+            position: fixed; width: 6px; height: 6px; background: var(--primary-cyan);
+            border-radius: 50%; pointer-events: none; z-index: 9998;
+            animation: particleFade 0.6s forwards;
+        }
+        @keyframes particleFade {
+            0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity: 0; }
+        }
+
+        /* --- 4. LOGO & UI --- */
+        .main-content {
+            position: relative; z-index: 10; width: 100%;
+            display: flex; flex-direction: column; align-items: center;
+            transition: opacity 0.8s ease, transform 0.8s ease-in;
+            padding: 0 20px;
+        }
+
+        .logo-container { 
+            margin-bottom: 30px; 
+            text-align: center; 
+            position: relative; 
+            /* PC Default */
+        }
+        .logo-text {
+            font-size: 7rem; font-weight: 900; letter-spacing: -4px;
+            background: linear-gradient(to right, #fff, #bbb);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent; position: relative;
+            line-height: 1.1;
+        }
+        .logo-text::after {
+            content: 'NOVA'; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(45deg, transparent 30%, var(--primary-cyan), var(--primary-purple), var(--primary-pink), transparent 70%);
+            background-size: 200% auto; -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            animation: shine 5s linear infinite; opacity: 0.8;
+        }
+        @keyframes shine { to { background-position: 200% center; } }
+        .logo-tag {
+            font-size: 1rem; letter-spacing: 5px; color: var(--primary-cyan);
+            text-transform: uppercase; margin-top: -10px; opacity: 0.8; text-shadow: 0 0 10px var(--primary-cyan);
+            display: block;
+        }
+
+        /* --- ENGINE SWITCHER --- */
+        .engine-switch-container {
+            display: flex; gap: 15px; margin-bottom: 25px; z-index: 20;
+            flex-wrap: wrap; justify-content: center;
+        }
+        .engine-btn {
+            width: 45px; height: 45px; border-radius: 15px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--glass-border);
+            display: flex; justify-content: center; align-items: center;
+            color: rgba(255,255,255,0.5); font-size: 1.2rem; transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+        .engine-btn:active, .engine-btn:hover { transform: translateY(-5px); color: #fff; border-color: rgba(255,255,255,0.3); }
+        .engine-btn.active {
+            background: rgba(0, 240, 255, 0.1); border-color: var(--primary-cyan);
+            color: var(--primary-cyan); box-shadow: 0 0 15px rgba(0, 240, 255, 0.2);
+        }
+        
+        .engine-btn[data-engine="nova"].active {
+            border-color: var(--primary-purple); color: #fff;
+            background: linear-gradient(135deg, rgba(112, 0, 255, 0.3), rgba(255, 0, 85, 0.3));
+            box-shadow: 0 0 20px var(--primary-purple);
+        }
+        .engine-btn:nth-child(5).active {
+            border-color: #ff0000; color: #ff0000; background: rgba(255, 0, 0, 0.1);
+            box-shadow: 0 0 15px rgba(255, 0, 0, 0.3);
+        }
+
+        /* --- 5. SEARCH BOX --- */
+        .search-wrapper {
+            position: relative; width: 650px; max-width: 92%; 
+            border-radius: 50px; background: #000;
+            padding: 3px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); overflow: hidden; transition: transform 0.3s;
+        }
+        .search-wrapper::before {
+            content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: conic-gradient(transparent, var(--primary-cyan), var(--primary-purple), var(--primary-pink), transparent 30%);
+            animation: rotate 4s linear infinite;
+        }
+        .search-wrapper.processing::before { animation-duration: 0.5s; background: conic-gradient(var(--primary-cyan), #fff, var(--primary-cyan)); }
+        .search-wrapper:focus-within::before {
+            background: conic-gradient(var(--primary-cyan), var(--primary-purple), var(--primary-pink), var(--primary-cyan));
+            animation-duration: 1.5s;
+        }
+        .search-wrapper:focus-within { transform: scale(1.02); box-shadow: 0 0 80px rgba(0, 240, 255, 0.15); }
+        @keyframes rotate { 100% { transform: rotate(360deg); } }
+
+        .search-inner {
+            position: relative; background: rgba(15, 15, 18, 0.95); border-radius: 48px;
+            display: flex; align-items: center; padding: 8px 10px; backdrop-filter: blur(20px); z-index: 1;
+        }
+        .search-input { flex: 1; background: transparent; border: none; outline: none; color: white; font-size: 1.2rem; padding: 15px 12px; width: 100%; }
+        .search-icon-left { color: #555; margin-left: 15px; font-size: 1.2rem; transition: 0.3s; }
+        .search-wrapper:focus-within .search-icon-left { color: var(--primary-cyan); }
+
+        .action-btn {
+            width: 45px; height: 45px; border-radius: 50%; border: none; background: transparent;
+            color: var(--primary-cyan); font-size: 1.2rem; display: flex; justify-content: center; align-items: center;
+            transition: 0.3s; margin-right: 5px;
+        }
+        .action-btn:active { background: rgba(255,255,255,0.1); color: #fff; }
+        .action-btn.recording { color: var(--primary-pink); animation: pulse-recording 1.5s infinite; background: rgba(255, 0, 85, 0.1); box-shadow: 0 0 15px var(--primary-pink); }
+        @keyframes pulse-recording { 0% { box-shadow: 0 0 0 0 rgba(255, 0, 85, 0.7); transform: scale(1); } 70% { box-shadow: 0 0 0 10px rgba(255, 0, 85, 0); transform: scale(1.1); } 100% { box-shadow: 0 0 0 0 rgba(255, 0, 85, 0); transform: scale(1); } }
+
+        .go-btn {
+            width: 50px; height: 50px; border-radius: 50%; border: none;
+            background: linear-gradient(135deg, #00f0ff, #0066ff); color: #000; font-size: 1.2rem;
+            cursor: pointer; display: flex; justify-content: center; align-items: center;
+            transition: all 0.4s; margin-left: 5px;
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.4); position: relative; overflow: hidden;
+            flex-shrink: 0;
+        }
+        .go-btn::after {
+            content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: linear-gradient(to bottom right, rgba(255,255,255,0.8), transparent, transparent);
+            transform: rotate(45deg) translate(-100%, -100%); transition: 0.5s;
+        }
+        .go-btn:hover::after { transform: rotate(45deg) translate(100%, 100%); }
+        .go-btn:active, .go-btn:hover { transform: scale(1.05); color: white; }
+
+        /* --- 6. DOCK --- */
+        .dock-container {
+            margin-top: 40px; padding: 12px 25px; background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--glass-border); backdrop-filter: blur(20px); border-radius: 30px;
+            display: flex; gap: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); z-index: 20;
+            flex-wrap: wrap; justify-content: center;
+        }
+        .dock-item {
+            position: relative; width: 55px; height: 55px; border-radius: 16px;
+            display: flex; justify-content: center; align-items: center; font-size: 1.6rem;
+            color: white; text-decoration: none; background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.05); transition: all 0.3s; overflow: hidden;
+        }
+        .dock-item:nth-child(1) { background: linear-gradient(135deg, #2c3e50, #000000); border-color: #ff0000; }
+        .dock-item:nth-child(2) { background: linear-gradient(135deg, #1a1a1a, #000000); border-color: #1DA1F2; }
+        .dock-item:nth-child(3) { background: linear-gradient(135deg, #232526, #414345); border-color: #10a37f; }
+        .dock-item:nth-child(4) { background: linear-gradient(135deg, #141E30, #243B55); border-color: #ffffff; }
+        .dock-item:active, .dock-item:hover { transform: translateY(-5px) scale(1.1); }
+
+        /* --- 7. UNIVERSE BUTTON --- */
+        .universe-btn {
+            position: fixed; bottom: 25px; right: 25px;
+            width: 65px; height: 65px; border-radius: 50%;
+            background: #000; border: none; z-index: 990;
+            display: flex; justify-content: center; align-items: center;
+            box-shadow: 0 0 20px rgba(112, 0, 255, 0.5);
+            transition: transform 0.3s;
+        }
+        .universe-btn::before {
+            content: ''; position: absolute; inset: -3px; border-radius: 50%;
+            background: conic-gradient(var(--primary-cyan), var(--primary-purple), var(--primary-pink), var(--primary-cyan));
+            z-index: -1; animation: ringSpin 4s linear infinite; filter: blur(5px);
+        }
+        .universe-btn:active, .universe-btn:hover { transform: scale(1.1); }
+        .universe-btn::after { content: ''; position: absolute; inset: 3px; background: #080808; border-radius: 50%; z-index: 0; }
+        .universe-btn i { z-index: 2; font-size: 1.8rem; color: white; transition: 0.3s; }
+        .universe-btn.active { box-shadow: 0 0 40px var(--primary-purple), 0 0 80px var(--primary-cyan); }
+        @keyframes ringSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        
+        /* --- 8. LOGIN STYLES --- */
+        .login-trigger { position: absolute; top: 25px; right: 25px; font-size: 1.4rem; color: rgba(255,255,255,0.6); background: transparent; border: 1px solid rgba(255,255,255,0.1); width: 50px; height: 50px; border-radius: 50%; display: flex; justify-content: center; align-items: center; transition: 0.3s; z-index: 900; }
+        .login-trigger:active, .login-trigger:hover { color: var(--primary-cyan); border-color: var(--primary-cyan); box-shadow: 0 0 20px rgba(0, 240, 255, 0.3); }
+        .login-trigger.logout-mode { border-color: var(--primary-pink); color: var(--primary-pink); }
+
+        .sound-toggle { position: absolute; top: 25px; left: 25px; font-size: 1.4rem; color: rgba(255,255,255,0.4); z-index: 900; transition: 0.3s; padding: 10px; }
+        .sound-toggle:active, .sound-toggle:hover, .sound-toggle.on { color: var(--primary-cyan); text-shadow: 0 0 10px var(--primary-cyan); }
+
+        .login-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); backdrop-filter: blur(10px); z-index: 9990; display: none; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s; padding: 20px; }
+        .login-overlay.active { display: flex; opacity: 1; }
+        .login-box { position: relative; width: 100%; max-width: 400px; background: #000; padding: 3px; border-radius: 30px; overflow: hidden; transform: scale(0.9); transition: transform 0.4s; }
+        .login-overlay.active .login-box { transform: scale(1); }
+        .login-box::before { content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: conic-gradient(transparent, var(--primary-cyan), var(--primary-purple), var(--primary-pink), transparent 30%); animation: rotate 3s linear infinite; }
+        .login-inner { position: relative; background: #0c0c0c; border-radius: 27px; padding: 30px 20px; display: flex; flex-direction: column; gap: 15px; z-index: 2; text-align: center; }
+        .login-input { width: 100%; padding: 15px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; color: #fff; outline: none; }
+        .login-btn { padding: 15px; border: none; border-radius: 12px; background: linear-gradient(90deg, var(--primary-purple), var(--primary-pink)); color: white; font-weight: 900; cursor: pointer; }
+        .close-login { position: absolute; top: 15px; right: 20px; background: none; border: none; color: #555; font-size: 1.5rem; transition: 0.3s; padding: 10px; }
+
+        /* --- 9. NEW NOVA AI MODALS --- */
+        .onboarding-content { width: 100%; max-width: 800px; max-height: 90vh; overflow-y: auto; background: rgba(10,10,12,0.95); border: 1px solid var(--primary-purple); border-radius: 25px; padding: 30px 20px; text-align: center; position: relative; box-shadow: 0 0 50px rgba(112,0,255,0.2); }
+        .feature-grid { display: grid; grid-template-columns: 1fr; gap: 15px; margin: 20px 0; text-align: left; }
+        @media (min-width: 600px) { .feature-grid { grid-template-columns: 1fr 1fr; } }
+        
+        .feature-item { background: rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; display: flex; align-items: center; gap: 15px; border: 1px solid rgba(255,255,255,0.05); }
+        .feature-item i { font-size: 1.5rem; color: var(--primary-cyan); }
+        .nova-btn-activate { padding: 15px 40px; background: linear-gradient(90deg, var(--primary-purple), var(--primary-pink)); border: none; border-radius: 30px; color: white; font-weight: 900; font-size: 1.1rem; cursor: pointer; box-shadow: 0 0 20px rgba(255,0,85,0.4); transition: 0.3s; width: 100%; }
+        .nova-btn-activate:active { transform: scale(1.02); }
+
+        .nova-result-box { width: 95%; max-width: 800px; height: auto; max-height: 85vh; background: rgba(5,5,5,0.95); border: 1px solid var(--primary-cyan); border-radius: 20px; padding: 25px; position: relative; overflow-y: auto; box-shadow: 0 0 100px rgba(0, 240, 255, 0.15); display: flex; flex-direction: column; }
+        .nova-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 15px; flex-wrap: wrap; gap: 10px; }
+        .nova-title { font-family: 'Orbitron'; color: var(--primary-cyan); font-size: 1.2rem; letter-spacing: 2px; }
+        .nova-response-text { font-family: 'Outfit', sans-serif; font-size: 1.1rem; line-height: 1.6; color: #e0e0e0; white-space: pre-wrap; margin-bottom: 20px; text-align: left; }
+        .tts-btn { background: transparent; border: 1px solid var(--primary-cyan); color: var(--primary-cyan); padding: 8px 15px; border-radius: 20px; display: flex; align-items: center; gap: 8px; transition: 0.3s; font-size: 0.8rem; }
+        .tts-btn:active, .tts-btn:hover { background: var(--primary-cyan); color: #000; }
+
+        /* --- MOBILE MEDIA QUERIES (Enhanced Spacing & Larger Logo) --- */
+        @media (max-width: 768px) {
+            /* Hide custom cursor */
+            .cursor-dot, .cursor-ring { display: none !important; }
+            * { cursor: auto !important; }
+
+            /* --- Enhanced Mobile Spacing & Sizes --- */
+            
+            .logo-container {
+                margin-bottom: 40px; /* More space below logo */
+            }
+
+            .logo-text { 
+                font-size: 4.8rem; /* BIGGER LOGO for Mobile */
+                letter-spacing: -3px; 
+            }
+            
+            .logo-tag { 
+                font-size: 0.9rem; 
+                letter-spacing: 4px; 
+                margin-top: -8px;
+            }
+            
+            .engine-switch-container {
+                gap: 12px; /* More space between buttons */
+                margin-bottom: 35px; /* More space before search */
+            }
+            
+            .engine-btn { 
+                width: 48px; 
+                height: 48px; /* Larger buttons for touch */
+                border-radius: 14px; 
+            }
+            
+            .search-wrapper {
+                padding: 4px; /* Thicker border visual */
+                margin-bottom: 10px;
+            }
+
+            .search-input { 
+                font-size: 1.1rem; 
+                padding: 16px 14px; /* Larger hit area */
+            }
+            
+            .search-icon-left { 
+                margin-left: 15px; 
+                font-size: 1.1rem; 
+            }
+            
+            .dock-container { 
+                margin-top: 50px; /* Push dock lower */
+                gap: 18px; 
+                padding: 15px; 
+                width: 100%; 
+                max-width: 380px; 
+            }
+            
+            .dock-item { 
+                width: 50px; 
+                height: 50px; 
+                font-size: 1.3rem; 
+            }
+
+            /* Corner UI Elements - Larger & Spaced */
+            .universe-btn { width: 55px; height: 55px; bottom: 20px; right: 20px; }
+            .login-trigger { top: 20px; right: 20px; width: 45px; height: 45px; }
+            .sound-toggle { top: 20px; left: 20px; padding: 12px; font-size: 1.4rem; }
+            
+            /* Prevent keyboard issues */
+            body { position: fixed; height: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Sound Toggle -->
+    <div class="sound-toggle hover-trigger" id="sound-btn" onclick="toggleSound()">
+        <i class="fas fa-volume-mute" id="sound-icon"></i>
+    </div>
+
+    <!-- Login/Logout Trigger -->
+    <button class="login-trigger hover-trigger" id="auth-btn" onclick="handleAuth()" title="Access Terminal">
+        <i class="fas fa-user" id="auth-icon"></i>
+    </button>
+
+    <!-- Universe Toggle Button -->
+    <button class="universe-btn hover-trigger" id="universe-toggle" title="Toggle Reality">
+        <i class="fas fa-atom"></i>
+    </button>
+
+    <!-- 1. ORIGINAL LOGIN MODAL -->
+    <div class="login-overlay" id="login-overlay">
+        <div class="login-box">
+            <div class="login-inner">
+                <button class="close-login hover-trigger" onclick="closeLogin()">×</button>
+                <h2 style="color:white; font-family:'Outfit'">DEVICE ACCESS</h2>
+                <p style="color:#777; font-size:0.8rem;">Register this device for auto-access</p>
+                <input type="text" class="login-input hover-trigger" placeholder="Username" id="username-input">
+                <input type="password" class="login-input hover-trigger" placeholder="Password" onkeydown="checkEnter(event)">
+                <button class="login-btn hover-trigger" onclick="performLogin()">AUTHORIZE DEVICE</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. NEW NOVA ONBOARDING MODAL -->
+    <div class="login-overlay" id="nova-onboarding">
+        <div class="onboarding-content">
+            <i class="fas fa-brain fa-3x" style="color:var(--primary-purple); margin-bottom:20px;"></i>
+            <h2 style="font-family:'Orbitron'; font-size: 1.8rem; margin-bottom: 10px;">NOVA AI SYSTEM</h2>
+            <p style="color:#aaa;">Next Generation Artificial Intelligence Interface</p>
+            
+            <div class="feature-grid">
+                <div class="feature-item">
+                    <i class="fas fa-image"></i>
+                    <div><h4 style="color:#fff">Image Gen</h4><p style="color:#666; font-size:0.8rem">Create visuals</p></div>
+                </div>
+                <div class="feature-item">
+                    <i class="fas fa-pen-fancy"></i>
+                    <div><h4 style="color:#fff">Smart Text</h4><p style="color:#666; font-size:0.8rem">Advanced Writing</p></div>
+                </div>
+                <div class="feature-item">
+                    <i class="fas fa-video"></i>
+                    <div><h4 style="color:#fff">Video Analysis</h4><p style="color:#666; font-size:0.8rem">Visual Data</p></div>
+                </div>
+                <div class="feature-item">
+                    <i class="fas fa-cube"></i>
+                    <div><h4 style="color:#fff">3D Space</h4><p style="color:#666; font-size:0.8rem">Spatial UI</p></div>
+                </div>
+            </div>
+            <p style="font-size: 0.8rem; color:#666; margin-bottom: 20px;">By activating, you agree to the Universal Terms of Service & Privacy Protocol.</p>
+            <button class="nova-btn-activate hover-trigger" onclick="activateNova()">ACCEPT & ACTIVATE</button>
+        </div>
+    </div>
+
+    <!-- 3. NEW NOVA RESULT MODAL -->
+    <div class="login-overlay" id="nova-result">
+        <div class="nova-result-box">
+            <button class="close-login hover-trigger" onclick="closeNovaResult()">×</button>
+            <div class="nova-header">
+                <div class="nova-title">NOVA <span style="font-size:0.8rem; opacity:0.7">INTELLIGENCE</span></div>
+                <button class="tts-btn hover-trigger" onclick="speakText()">
+                    <i class="fas fa-volume-up"></i> Listen
+                </button>
+            </div>
+            <div id="nova-response-content" class="nova-response-text"></div>
+        </div>
+    </div>
+
+    <!-- Cursor Elements (Hidden on Mobile via CSS) -->
+    <div class="cursor-dot" id="cursor-dot"></div>
+    <div class="cursor-ring" id="cursor-ring"></div>
+
+    <!-- Backgrounds -->
+    <canvas id="cosmos-canvas"></canvas>
+    <div id="universe-3d"></div>
+
+    <!-- Main Content -->
+    <div class="main-content" id="main-ui">
+        <div class="logo-container">
+            <div class="logo-text">NOVA</div>
+            <div class="logo-tag" id="sub-logo">INFINITY AI</div>
+        </div>
+
+        <!-- Engine Switcher -->
+        <div class="engine-switch-container">
+            <!-- Nova Button -->
+            <div class="engine-btn hover-trigger" data-engine="nova" onclick="setEngine('nova', this)" title="NOVA AI">
+                <i class="fas fa-brain"></i>
+            </div>
+            <!-- Standard Buttons -->
+            <div class="engine-btn active hover-trigger" data-engine="google" onclick="setEngine('google', this)" title="Google">
+                <i class="fab fa-google"></i>
+            </div>
+            <div class="engine-btn hover-trigger" data-engine="duckduckgo" onclick="setEngine('duckduckgo', this)" title="Secure">
+                <i class="fas fa-shield-alt"></i>
+            </div>
+            <div class="engine-btn hover-trigger" data-engine="bing" onclick="setEngine('bing', this)" title="Bing">
+                <i class="fab fa-microsoft"></i>
+            </div>
+            <div class="engine-btn hover-trigger" data-engine="youtube" onclick="setEngine('youtube', this)" title="Video">
+                <i class="fab fa-youtube"></i>
+            </div>
+        </div>
+
+        <!-- Search Box -->
+        <div class="search-wrapper hover-trigger" id="search-box-container">
+            <div class="search-inner">
+                <i class="fas fa-search search-icon-left"></i>
+                <form id="search-form" action="https://www.google.com/search" method="GET" style="flex:1; display:flex;" onsubmit="handleSearch(event)">
+                    <input type="text" id="search-input" name="q" class="search-input hover-trigger" placeholder="Search Google System..." autocomplete="off">
+                </form>
+                <button class="action-btn hover-trigger" id="voice-btn" title="Voice Command"><i class="fas fa-microphone"></i></button>
+                <button class="go-btn hover-trigger" onclick="handleSearch(event)"><i class="fas fa-arrow-right"></i></button>
+            </div>
+        </div>
+
+        <div class="dock-container">
+            <a href="https://www.youtube.com" class="dock-item hover-trigger"><i class="fab fa-youtube" style="color:#ff0000;"></i></a>
+            <a href="https://twitter.com" class="dock-item hover-trigger"><i class="fab fa-twitter" style="color:#1DA1F2;"></i></a>
+            <a href="https://chatgpt.com" class="dock-item hover-trigger"><i class="fas fa-robot" style="color:#10a37f;"></i></a>
+            <a href="https://github.com" class="dock-item hover-trigger"><i class="fab fa-github" style="color:#fff;"></i></a>
+        </div>
+    </div>
+
+    <script>
+        /* --- 1. CONFIG & RESTORE STATE --- */
+        let soundEnabled = false;
+        let currentEngine = 'google';
+        let currentMode = '2d';
+        let novaActivated = false;
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        window.onload = () => {
+            // Restore Sound
+            if(localStorage.getItem('nova_sound') === 'true') {
+                toggleSound(true); 
+            }
+            // Restore Auth
+            if(localStorage.getItem('nova_device_id')) {
+                isLoggedIn = true;
+                updateAuthUI();
+                const user = localStorage.getItem('nova_device_id').replace('authorized_', '');
+                document.getElementById('sub-logo').innerText = `WELCOME BACK COMMANDER`;
+            }
+            // Restore Background
+            const savedMode = localStorage.getItem('nova_bg_mode');
+            if(savedMode && savedMode !== '2d') {
+                switchMode(savedMode, true);
+            }
+            // Restore Engine
+            const savedEngine = localStorage.getItem('nova_engine');
+            if(savedEngine) {
+                const btn = document.querySelector(`.engine-btn[data-engine="${savedEngine}"]`);
+                if(btn) setEngine(savedEngine, btn, true);
+            }
+            // Restore Nova Activation
+            if(localStorage.getItem('nova_is_activated') === 'true') {
+                novaActivated = true;
+            }
+        };
+
+        /* --- 2. SOUND SYSTEM --- */
+        function toggleSound(forceOn = false) {
+            if (typeof forceOn === 'boolean' && forceOn) {
+                soundEnabled = true;
+            } else {
+                soundEnabled = !soundEnabled;
+            }
+            localStorage.setItem('nova_sound', soundEnabled);
+
+            const icon = document.getElementById('sound-icon');
+            const btn = document.getElementById('sound-btn');
+            if (soundEnabled) {
+                icon.className = "fas fa-volume-up";
+                btn.classList.add('on');
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                if(!forceOn) playSound('start');
+            } else {
+                icon.className = "fas fa-volume-mute";
+                btn.classList.remove('on');
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+            
+            if (type === 'click') {
+                osc.type = 'square'; osc.frequency.setValueAtTime(150, now); 
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.1);
+                gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'start') {
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(200, now); 
+                osc.frequency.linearRampToValueAtTime(600, now + 0.2);
+                gain.gain.setValueAtTime(0.1, now); gain.gain.linearRampToValueAtTime(0, now + 0.3);
+                osc.start(now); osc.stop(now + 0.3);
+            } else if (type === 'nova') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(200, now);
+                osc.frequency.linearRampToValueAtTime(50, now + 1.0);
+                gain.gain.setValueAtTime(0.1, now); gain.gain.linearRampToValueAtTime(0, now + 1.0);
+                osc.start(now); osc.stop(now + 1.0);
+            }
+        }
+
+        /* --- 3. AUTHENTICATION --- */
+        const authBtn = document.getElementById('auth-btn');
+        const authIcon = document.getElementById('auth-icon');
+        const loginOverlay = document.getElementById('login-overlay');
+        let isLoggedIn = false;
+
+        function handleAuth() {
+            if(isLoggedIn) {
+                localStorage.removeItem('nova_device_id');
+                isLoggedIn = false;
+                document.getElementById('sub-logo').innerText = `INFINITY AI`;
+                updateAuthUI();
+                playSound('click');
+            } else {
+                openLogin();
+            }
+        }
+
+        function updateAuthUI() {
+            if(isLoggedIn) {
+                authIcon.className = "fas fa-lock"; 
+                authBtn.classList.add('logout-mode');
+                authBtn.title = "Logout Device";
+            } else {
+                authIcon.className = "fas fa-user";
+                authBtn.classList.remove('logout-mode');
+                authBtn.title = "Access Terminal";
+            }
+        }
+
+        function openLogin() {
+            loginOverlay.style.display = 'flex';
+            playSound('start');
+            setTimeout(() => { loginOverlay.classList.add('active'); document.getElementById('username-input').focus(); }, 10);
+        }
+
+        function closeLogin() {
+            loginOverlay.classList.remove('active');
+            setTimeout(() => loginOverlay.style.display = 'none', 300);
+        }
+
+        function checkEnter(e) { if (e.key === "Enter") performLogin(); }
+
+        function performLogin() {
+            const btn = document.querySelector('.login-btn');
+            const user = document.getElementById('username-input').value || "User";
+            btn.innerText = "SAVING DEVICE...";
+            playSound('click');
+            setTimeout(() => {
+                localStorage.setItem('nova_device_id', 'authorized_' + user);
+                btn.innerText = "ACCESS GRANTED";
+                btn.style.background = "#10a37f";
+                playSound('start');
+                setTimeout(() => {
+                    isLoggedIn = true;
+                    updateAuthUI();
+                    closeLogin();
+                    document.getElementById('sub-logo').innerText = `WELCOME ${user.toUpperCase()}`;
+                    setTimeout(() => { btn.innerText = "AUTHORIZE DEVICE"; btn.style.background = ""; }, 500);
+                }, 1000);
+            }, 1500);
+        }
+
+        /* --- 4. ENGINE SWITCHER --- */
+        function setEngine(engine, element, suppressSound = false) {
+            if(!suppressSound) playSound('click');
+            
+            // Nova First Time Logic
+            if (engine === 'nova' && !novaActivated) {
+                document.getElementById('nova-onboarding').style.display = 'flex';
+                setTimeout(() => document.getElementById('nova-onboarding').classList.add('active'), 10);
+                return;
+            }
+
+            currentEngine = engine;
+            localStorage.setItem('nova_engine', engine);
+
+            document.querySelectorAll('.engine-btn').forEach(btn => btn.classList.remove('active'));
+            element.classList.add('active');
+            
+            const form = document.getElementById('search-form');
+            const input = document.getElementById('search-input');
+
+            if(engine === 'google') { form.action = "https://www.google.com/search"; input.name="q"; input.placeholder = "Search Google System..."; }
+            else if(engine === 'duckduckgo') { form.action = "https://duckduckgo.com/"; input.name="q"; input.placeholder = "Secure Search..."; }
+            else if(engine === 'bing') { form.action = "https://www.bing.com/search"; input.name="q"; input.placeholder = "Search Bing Network..."; }
+            else if(engine === 'youtube') { form.action = "https://www.youtube.com/results"; input.name="search_query"; input.placeholder = "Search Video Database..."; }
+            else if (engine === 'nova') { form.removeAttribute('action'); input.placeholder = "Ask NOVA Intelligence..."; }
+
+            const wrapper = document.getElementById('search-box-container');
+            wrapper.style.transform = "scale(0.98)";
+            setTimeout(() => wrapper.style.transform = "scale(1)", 150);
+        }
+
+        function activateNova() {
+            novaActivated = true;
+            localStorage.setItem('nova_is_activated', 'true');
+            const modal = document.getElementById('nova-onboarding');
+            modal.classList.remove('active');
+            setTimeout(() => {
+                modal.style.display = 'none';
+                const btn = document.querySelector(`.engine-btn[data-engine="nova"]`);
+                setEngine('nova', btn);
+                playSound('start');
+            }, 400);
+        }
+
+        /* --- 5. SEARCH HANDLING --- */
+        function handleSearch(e) {
+            e.preventDefault();
+            const val = document.getElementById('search-input').value;
+            if(!val) return;
+
+            // Trigger Search
+            if (currentEngine === 'nova') {
+                processNovaRequest(val);
+            } else {
+                engageHyperdrive(e);
+            }
+        }
+
+        function processNovaRequest(query) {
+            playSound('nova');
+            const wrapper = document.getElementById('search-box-container');
+            wrapper.classList.add('processing');
+            document.getElementById('search-input').value = "PROCESSING...";
+
+            fetch(`https://text.pollinations.ai/${encodeURIComponent(query)}`)
+                .then(response => response.text())
+                .then(text => {
+                    showNovaResult(text);
+                    document.getElementById('search-input').value = "";
+                    wrapper.classList.remove('processing');
+                })
+                .catch(err => {
+                    showNovaResult("Error: Neural Link Failed.");
+                    wrapper.classList.remove('processing');
+                });
+        }
+
+        function showNovaResult(text) {
+            const overlay = document.getElementById('nova-result');
+            const content = document.getElementById('nova-response-content');
+            overlay.style.display = 'flex';
+            setTimeout(() => overlay.classList.add('active'), 10);
+            
+            // Typewriter Effect
+            content.innerHTML = '';
+            let i = 0;
+            const speed = 10; 
+            function typeWriter() {
+                if (i < text.length) {
+                    content.innerHTML += text.charAt(i);
+                    i++;
+                    setTimeout(typeWriter, speed);
+                }
+            }
+            typeWriter();
+        }
+
+        function closeNovaResult() {
+            const overlay = document.getElementById('nova-result');
+            overlay.classList.remove('active');
+            setTimeout(() => overlay.style.display = 'none', 500);
+            window.speechSynthesis.cancel();
+        }
+
+        function speakText() {
+            const text = document.getElementById('nova-response-content').innerText;
+            if(!text) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            window.speechSynthesis.speak(utterance);
+        }
+
+        /* --- 6. CURSOR (Mobile Optimized: Hidden on phones) --- */
+        const cursorDot = document.getElementById('cursor-dot');
+        const cursorRing = document.getElementById('cursor-ring');
+        let mouseX = 0, mouseY = 0, ringX = 0, ringY = 0;
+
+        // Only add listeners if not on mobile/touch device roughly
+        const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+
+        if (!isTouchDevice) {
+            document.addEventListener('mousemove', (e) => {
+                mouseX = e.clientX; mouseY = e.clientY;
+                cursorDot.style.left = `${mouseX}px`; cursorDot.style.top = `${mouseY}px`;
+            });
+
+            document.addEventListener('mousedown', (e) => {
+                document.body.classList.add('clicking');
+                if(!e.target.closest('.engine-btn') && !e.target.closest('.universe-btn')) playSound('click');
+                createBurst(e.clientX, e.clientY);
+            });
+            document.addEventListener('mouseup', () => document.body.classList.remove('clicking'));
+
+            function animateCursor() {
+                ringX += (mouseX - ringX) * 0.15; ringY += (mouseY - ringY) * 0.15;
+                cursorRing.style.left = `${ringX}px`; cursorRing.style.top = `${ringY}px`;
+                requestAnimationFrame(animateCursor);
+            }
+            animateCursor();
+        } else {
+            // For mobile, just add simple tap sound and burst without tracking cursor
+            document.addEventListener('click', (e) => {
+                 if(!e.target.closest('.engine-btn') && !e.target.closest('.universe-btn')) playSound('click');
+                 createBurst(e.clientX, e.clientY);
+            });
+        }
+
+        function createBurst(x, y) {
+            // Check if coordinates are valid (sometimes mobile click returns weird coords)
+            if (!x || !y) return;
+            for (let i = 0; i < 8; i++) {
+                const p = document.createElement('div');
+                p.classList.add('click-particle');
+                document.body.appendChild(p);
+                const angle = Math.random() * Math.PI * 2;
+                const velocity = Math.random() * 60 + 40;
+                p.style.left = x + 'px'; p.style.top = y + 'px';
+                p.style.setProperty('--tx', Math.cos(angle) * velocity + 'px');
+                p.style.setProperty('--ty', Math.sin(angle) * velocity + 'px');
+                setTimeout(() => p.remove(), 600);
+            }
+        }
+        
+        /* --- 7. SCENE MANAGEMENT --- */
+        const canvas2d = document.getElementById('cosmos-canvas');
+        const container3d = document.getElementById('universe-3d');
+        const toggleBtn = document.getElementById('universe-toggle');
+        const toggleIcon = toggleBtn.querySelector('i');
+        
+        let isWarping = false;
+        let warpSpeed = 2;
+
+        toggleBtn.addEventListener('click', () => {
+            if(currentMode === 'solar') return; 
+            switchMode(currentMode === '2d' ? 'stars' : '2d');
+        });
+
+        toggleBtn.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            switchMode(currentMode === 'solar' ? '2d' : 'solar');
+        });
+
+        function switchMode(mode, suppressSound = false) {
+            currentMode = mode;
+            localStorage.setItem('nova_bg_mode', mode);
+
+            if(!suppressSound) playSound('click');
+            toggleBtn.classList.add('active');
+
+            if (mode === '2d') {
+                canvas2d.style.opacity = '1';
+                container3d.style.opacity = '0';
+                setTimeout(() => container3d.style.visibility = 'hidden', 1000);
+                toggleIcon.className = 'fas fa-atom';
+                toggleBtn.classList.remove('active');
+            } 
+            else if (mode === 'stars') {
+                canvas2d.style.opacity = '0';
+                container3d.style.visibility = 'visible';
+                container3d.style.opacity = '1';
+                toggleIcon.className = 'fas fa-star';
+                initThreeJS('stars');
+            } 
+            else if (mode === 'solar') {
+                canvas2d.style.opacity = '0';
+                container3d.style.visibility = 'visible';
+                container3d.style.opacity = '1';
+                toggleIcon.className = 'fas fa-globe-americas';
+                initThreeJS('solar');
+            }
+        }
+
+        function engageHyperdrive(e) {
+            if(e && e.preventDefault) e.preventDefault();
+            
+            const val = document.getElementById('search-input').value;
+            if(!val) return;
+
+            if (currentMode !== 'stars') {
+                switchMode('stars');
+                setTimeout(startSequence, 100);
+            } else {
+                startSequence();
+            }
+
+            function startSequence() {
+                if (isWarping) return;
+                isWarping = true;
+                playSound('start');
+
+                const ui = document.getElementById('main-ui');
+                ui.style.opacity = "0";
+                ui.style.transform = "scale(2)";
+                document.getElementById('universe-toggle').style.opacity = "0";
+                document.getElementById('auth-btn').style.opacity = "0";
+                
+                setTimeout(() => {
+                    document.getElementById('search-form').submit();
+                }, 1200);
+            }
+        }
+
+        /* --- 8. THREE.JS (Responsive) --- */
+        let scene, camera, renderer, starPoints, solarGroup, planets = [];
+        let animationId;
+
+        // Add touch/mouse coordinates tracking for 3D effect
+        let sceneX = 0, sceneY = 0;
+        document.addEventListener('mousemove', (e) => {
+            sceneX = e.clientX; sceneY = e.clientY;
+        });
+        document.addEventListener('touchmove', (e) => {
+            if(e.touches.length > 0) {
+                sceneX = e.touches[0].clientX; sceneY = e.touches[0].clientY;
+            }
+        });
+
+        function initThreeJS(type) {
+            const container = document.getElementById('universe-3d');
+            if (renderer) { container.innerHTML = ''; cancelAnimationFrame(animationId); planets = []; }
+
+            scene = new THREE.Scene();
+            renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Optimize performance
+            container.appendChild(renderer.domElement);
+
+            if (type === 'stars') {
+                scene.fog = new THREE.FogExp2(0x000000, 0.001);
+                camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 2000);
+                camera.position.z = 1000;
+                const geometry = new THREE.BufferGeometry();
+                const vertices = [];
+                for (let i = 0; i < 6000; i++) vertices.push((Math.random()-0.5)*2000, (Math.random()-0.5)*2000, (Math.random()-0.5)*2000);
+                geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+                starPoints = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xffffff, size: 2 }));
+                scene.add(starPoints);
+                animateStars();
+            } 
+            else if (type === 'solar') {
+                scene.fog = null;
+                camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 4000);
+                camera.position.set(0, 150, 500);
+                camera.lookAt(0, 0, 0);
+                scene.add(new THREE.PointLight(0xffffff, 1.5, 3000));
+                scene.add(new THREE.AmbientLight(0x404040));
+
+                solarGroup = new THREE.Group();
+                scene.add(solarGroup);
+                const sun = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 32), new THREE.MeshBasicMaterial({ color: 0xffaa00 }));
+                sun.add(new THREE.Mesh(new THREE.SphereGeometry(60, 32, 32), new THREE.MeshBasicMaterial({ color: 0xffdd00, transparent: true, opacity: 0.3 })));
+                solarGroup.add(sun);
+
+                // Reduced segments for mobile performance
+                const planetData = [
+                    { color: 0xaaaaaa, size: 6, dist: 90, speed: 0.02 },
+                    { color: 0xff9900, size: 12, dist: 130, speed: 0.015 },
+                    { color: 0x0099ff, size: 13, dist: 180, speed: 0.01 },
+                    { color: 0xff3300, size: 8, dist: 230, speed: 0.008 },
+                    { color: 0xdba874, size: 35, dist: 330, speed: 0.004 },
+                    { color: 0xeeddae, size: 30, dist: 450, speed: 0.003, ring: true },
+                    { color: 0x99ffff, size: 20, dist: 550, speed: 0.002 },
+                    { color: 0x3333ff, size: 19, dist: 640, speed: 0.001 }
+                ];
+                planetData.forEach(p => {
+                    const orbit = new THREE.Mesh(new THREE.RingGeometry(p.dist-0.5, p.dist+0.5, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, opacity: 0.1, transparent: true, side: THREE.DoubleSide }));
+                    orbit.rotation.x = Math.PI/2;
+                    solarGroup.add(orbit);
+                    const mesh = new THREE.Mesh(new THREE.SphereGeometry(p.size, 16, 16), new THREE.MeshPhongMaterial({ color: p.color, shininess: 10 }));
+                    if(p.ring) {
+                        const r = new THREE.Mesh(new THREE.RingGeometry(p.size*1.4, p.size*2.2, 32), new THREE.MeshBasicMaterial({ color: 0xaa9977, opacity:0.7, transparent:true, side:THREE.DoubleSide }));
+                        r.rotation.x = Math.PI/2.5;
+                        mesh.add(r);
+                    }
+                    solarGroup.add(mesh);
+                    planets.push({ mesh: mesh, dist: p.dist, angle: Math.random()*Math.PI*2, speed: p.speed, baseSize: p.size });
+                });
+                animateSolar();
+            }
+        }
+
+        function animateStars() {
+            if(currentMode !== 'stars') return;
+            animationId = requestAnimationFrame(animateStars);
+            
+            if (isWarping) {
+                warpSpeed += 2;
+                if (camera.fov < 150) { camera.fov += 2; camera.updateProjectionMatrix(); }
+            } else {
+                if (warpSpeed > 2) warpSpeed *= 0.9;
+                if (camera.fov > 75) { camera.fov -= 1; camera.updateProjectionMatrix(); }
+                // Use sceneX/Y instead of direct mouse vars for touch support
+                starPoints.rotation.x += (sceneY - window.innerHeight/2) * 0.00002;
+            }
+
+            starPoints.rotation.y += 0.0005;
+            starPoints.position.z += warpSpeed;
+            if(starPoints.position.z > 1000) starPoints.position.z = -1000;
+            
+            renderer.render(scene, camera);
+        }
+
+        function animateSolar() {
+            if(currentMode !== 'solar') return;
+            animationId = requestAnimationFrame(animateSolar);
+            planets.forEach(p => {
+                p.angle += p.speed;
+                p.mesh.position.set(Math.cos(p.angle) * p.dist, 0, Math.sin(p.angle) * p.dist);
+                p.mesh.rotation.y += 0.01;
+                const d = p.mesh.position.distanceTo(camera.position);
+                p.mesh.scale.setScalar(d < 80 ? 0.5 : 1);
+            });
+            camera.position.x += ((sceneX-window.innerWidth/2)*0.5 - camera.position.x) * 0.05;
+            camera.position.y += ((sceneY-window.innerHeight/2)*0.5 + 150 - camera.position.y) * 0.05;
+            camera.lookAt(0,0,0);
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => { if(camera) { camera.aspect=window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); } initCanvas(); });
+
+        /* --- 9. 2D CANVAS --- */
+        const ctx = canvas2d.getContext('2d');
+        let w, h, p2d = [];
+        function initCanvas() { w = canvas2d.width = window.innerWidth; h = canvas2d.height = window.innerHeight; p2d = Array(80).fill().map(() => ({x:Math.random()*w, y:Math.random()*h, s:Math.random()*1.5, vx:(Math.random()-.5)*0.3, vy:(Math.random()-.5)*0.3})); }
+        function animCanvas() {
+            if(currentMode === '2d') {
+                ctx.clearRect(0,0,w,h); ctx.fillStyle = 'rgba(255,255,255,0.8)';
+                p2d.forEach(p => {
+                    p.x+=p.vx; p.y+=p.vy; if(p.x<0)p.x=w; if(p.x>w)p.x=0; if(p.y<0)p.y=h; if(p.y>h)p.y=0;
+                    ctx.beginPath(); ctx.arc(p.x,p.y,p.s,0,Math.PI*2); ctx.fill();
+                });
+            }
+            requestAnimationFrame(animCanvas);
+        }
+        initCanvas(); animCanvas();
+
+        /* Voice */
+        const vBtn = document.getElementById('voice-btn');
+        const sInp = document.getElementById('search-input');
+        if (window.webkitSpeechRecognition || window.SpeechRecognition) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const rec = new SpeechRecognition();
+            rec.lang = 'en-US';
+            vBtn.onclick = (e) => { e.preventDefault(); playSound('click'); rec.start(); };
+            rec.onstart = () => { vBtn.classList.add('recording'); sInp.placeholder = "Listening..."; };
+            rec.onend = () => { vBtn.classList.remove('recording'); sInp.placeholder = "Type to search..."; if(sInp.value) handleSearch(new Event('submit')); };
+            rec.onresult = (e) => sInp.value = e.results[0][0].transcript;
+        }
+
+    </script>
+</body>
+</html>
